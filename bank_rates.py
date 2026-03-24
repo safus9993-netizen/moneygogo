@@ -96,32 +96,46 @@ if not df.empty:
     # 取現鈔賣出最低的那個 bank
     best_idx = df['現鈔賣出'].idxmin()
     best_cash_bank = df.loc[best_idx]
-    best_rate = best_cash_bank['現鈔賣出']
     
     st.markdown("---")
-    st.markdown("### 2️⃣ 最佳銀行結果與試算機")
+    st.markdown("### 2️⃣ 最佳推薦與試算機 (可自選銀行)")
     
     col_result, col_calc = st.columns([1, 1], gap="large")
     
-    with col_result:
-        st.success(f"### 🎉 最划算的銀行：**{best_cash_bank['銀行名稱']}**")
-        st.markdown(f"**最低現鈔賣出匯率：** `{best_rate}`")
-        st.markdown(f"*(資料更新時間: {best_cash_bank['更新時間']} )*")
+    available_banks = df['銀行名稱'].tolist()
     
-    with col_calc:
-        st.info("🧮 **快速換算機** (採用上述最划算匯率幫您無痛試算)")
+    with col_result:
+        st.success(f"### 🎉 系統判定最划算：**{best_cash_bank['銀行名稱']}**")
+        st.markdown(f"**最低現鈔賣出匯率：** `{best_cash_bank['現鈔賣出']}` (無手續費等考量情況下最優)")
         
+        st.write("---")
+        calc_mode = st.radio("試算基準選擇：", ["✨ 使用系統推薦的最划算銀行", "🏦 自行指定公司附近的銀行"])
+        
+        if calc_mode == "🏦 自行指定公司附近的銀行":
+            chosen_bank_name = st.selectbox("請選擇您想要的銀行：", available_banks)
+            # 找到選定銀行的那筆資料
+            selected_bank_row = df[df['銀行名稱'] == chosen_bank_name].iloc[0]
+            st.info(f"👉 您已選擇使用 **{selected_bank_row['銀行名稱']}** 的匯率。其現鈔賣出為：`{selected_bank_row['現鈔賣出']}` (更新時間: {selected_bank_row['更新時間']})")
+        else:
+            selected_bank_row = best_cash_bank
+
+    with col_calc:
         # 換算工具
+        calc_rate = selected_bank_row['現鈔賣出']
+        st.info(f"🧮 **快速換算機** (套用 **{selected_bank_row['銀行名稱']}** 匯率)")
+        
         twd_input = st.number_input("💵 **我有台幣 (TWD) 預算：**", min_value=0.0, value=10000.0, step=1000.0)
         
-        if best_rate > 0:
-            foreign_amount = twd_input / best_rate
+        if calc_rate > 0 and calc_rate < 999990:
+            foreign_amount = twd_input / calc_rate
             st.markdown(f"<h4 style='color: #2e66ff;'>👉 大約可換到： <strong>{foreign_amount:,.2f} {currency_code}</strong></h4><br>", unsafe_allow_html=True)
             
             # 或者是反向算出需要多少台幣
             foreign_target = st.number_input(f"💴 **或是我指定想要兌換的 {currency_code} 數量：**", min_value=0.0, value=foreign_amount, step=1000.0)
-            twd_needed = foreign_target * best_rate
+            twd_needed = foreign_target * calc_rate
             st.markdown(f"<h4 style='color: #ef4444;'>👉 大約需準備： <strong>{twd_needed:,.0f} TWD</strong></h4>", unsafe_allow_html=True)
+        else:
+            st.error(f"⚠️ **{selected_bank_row['銀行名稱']}** 目前可能沒有提供 {currency_code} 現鈔賣出服務或匯率無資料。")
 
     
     st.markdown("---")
